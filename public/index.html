@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Listen Video Comprehension</title>
+<style>
+  :root { font-family: "Segoe UI", Sarabun, sans-serif; }
+  body { margin: 0; background: #0f1117; color: #e6e8ee; }
+  header { padding: 18px 24px; border-bottom: 1px solid #2a2e3a; }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 4px 0 0; color: #9aa1b2; font-size: 13px; }
+  main { max-width: 880px; margin: 0 auto; padding: 24px; }
+  .card { background: #171a23; border: 1px solid #2a2e3a; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  input[type="file"] { color: #e6e8ee; }
+  select, button { background: #232735; color: #e6e8ee; border: 1px solid #353a4a; border-radius: 8px; padding: 8px 14px; font-size: 14px; cursor: pointer; }
+  button.primary { background: #4f6df5; border-color: #4f6df5; }
+  button.primary:hover { background: #3d59e0; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  #status { margin-top: 14px; font-size: 13px; color: #9aa1b2; white-space: pre-wrap; }
+  #transcript { white-space: pre-wrap; line-height: 1.6; max-height: 260px; overflow: auto; background: #0f1117; border-radius: 8px; padding: 12px; font-size: 14px; }
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+  .slide { border: 2px solid #353a4a; border-radius: 8px; overflow: hidden; cursor: pointer; position: relative; }
+  .slide.kept { border-color: #4f6df5; }
+  .slide img { width: 100%; display: block; }
+  .slide .tag { position: absolute; top: 4px; left: 4px; background: rgba(0,0,0,.6); font-size: 11px; padding: 2px 6px; border-radius: 4px; }
+  .slide .check { position: absolute; top: 4px; right: 4px; font-size: 16px; }
+  .hidden { display: none; }
+  .queue-active { padding: 12px 14px; background: #1a2035; border: 1px solid #2a3a5a; border-radius: 8px; margin-bottom: 10px; }
+  .queue-active .qa-label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #4f6df5; margin-bottom: 4px; }
+  .queue-active .qa-title { font-size: 14px; font-weight: 600; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .queue-active .qa-progress { font-size: 12px; color: #9aa1b2; }
+  .queue-active .qa-bar-wrap { background: #232735; border-radius: 4px; height: 4px; margin-top: 6px; overflow: hidden; }
+  .queue-active .qa-bar { background: #4f6df5; height: 100%; border-radius: 4px; transition: width .4s; }
+  .queue-item { padding: 8px 12px; background: #171a23; border: 1px solid #2a2e3a; border-radius: 8px; margin-bottom: 6px; display: flex; align-items: center; gap: 10px; }
+  .queue-item .qi-pos { font-size: 12px; color: #4f6df5; font-weight: 700; min-width: 20px; }
+  .queue-item .qi-title { font-size: 13px; color: #9aa1b2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+  .history-item { padding: 10px 12px; border: 1px solid #2a2e3a; border-radius: 8px; margin-bottom: 8px; cursor: pointer; }
+  .history-item:hover { border-color: #4f6df5; }
+  .history-item .h-title { font-size: 14px; font-weight: 600; }
+  .history-item .h-meta { font-size: 12px; color: #9aa1b2; margin-top: 2px; }
+  .history-item .h-preview { font-size: 12px; color: #9aa1b2; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .history-item .h-actions { display:flex; gap:6px; margin-top:8px; }
+  .badge { font-size:11px; padding:2px 8px; border-radius:10px; font-weight:600; }
+  .badge-drive { background:#1a4a2a; color:#4ade80; }
+  .badge-local { background:#2a2e3a; color:#9aa1b2; }
+  button.danger { background:#3a1a1a; border-color:#5a2a2a; color:#f87171; }
+  button.danger:hover { background:#4a2020; }
+  button.success { background:#1a3a2a; border-color:#2a5a3a; color:#4ade80; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎬 Listen Video Comprehension</h1>
+  <p>เลือกวิดีโอ → แยกเสียง → transcript → จับสไลด์ที่เปลี่ยน → เลือกรูปที่จะเก็บ → ส่งให้ Claude สรุป</p>
+</header>
+<main>
+  <div class="card">
+    <div class="row">
+      <input id="video-file" type="file" accept="video/*" />
+      <select id="language">
+        <option value="th">ภาษาไทย</option>
+        <option value="en">English</option>
+      </select>
+      <button id="btn-upload" class="primary">ประมวลผลวิดีโอ</button>
+    </div>
+    <hr style="border-color:#2a2e3a; margin:16px 0" />
+    <div class="row">
+      <input id="video-url" type="text" placeholder="วางลิงก์วิดีโอ (YouTube ฯลฯ)" style="flex:1; min-width:240px; padding:8px 12px; background:#0f1117; border:1px solid #353a4a; border-radius:8px; color:#e6e8ee;" />
+    </div>
+    <div class="row" style="margin-top:10px">
+      <input id="dest-dir" type="text" placeholder="โฟลเดอร์ปลายทาง (เว้นว่าง = ค่า default)" style="flex:1; min-width:240px; padding:8px 12px; background:#0f1117; border:1px solid #353a4a; border-radius:8px; color:#e6e8ee;" />
+      <button id="btn-download" class="primary">⬇ ดาวน์โหลด + ประมวลผล</button>
+    </div>
+    <div id="status"></div>
+  </div>
+
+  <div id="queue-card" class="card hidden" style="border-color:#2a3a5a;">
+    <h3 style="margin:0 0 14px; font-size:15px; color:#9aa1b2; letter-spacing:.02em;">⏳ คิวประมวลผล</h3>
+    <div id="queue-active"></div>
+    <div id="queue-list"></div>
+  </div>
+
+  <div id="history-card" class="card hidden">
+    <div style="display:flex; align-items:center; gap:12px; margin-bottom:14px; flex-wrap:wrap;">
+      <h3 style="margin:0;">🗂️ งานก่อนหน้า — กดเพื่อเปิดต่อ</h3>
+      <button id="btn-verify-all" style="font-size:12px; padding:5px 12px;">🔍 ตรวจสอบ Drive ทั้งหมด</button>
+      <span id="verify-all-status" style="font-size:12px; color:#9aa1b2;"></span>
+    </div>
+    <div id="history-list"></div>
+  </div>
+
+  <div id="result-card" class="card hidden">
+    <h3>📝 Transcript</h3>
+    <div id="transcript"></div>
+  </div>
+
+  <div id="slides-card" class="card hidden">
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
+      <h3 style="margin:0; flex:1;">🖼️ สไลด์ที่จับได้ — คลิกเพื่อเลือก/ไม่เอา</h3>
+      <button id="btn-toggle-slides" style="font-size:12px; padding:4px 10px;">▲ ย่อ</button>
+    </div>
+    <div id="slides-body">
+    <div id="current-job-title" style="font-size:13px; color:#9aa1b2; margin-bottom:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></div>
+    <div class="row" style="margin-bottom:14px">
+      <label for="threshold-input" style="font-size:13px; color:#9aa1b2;">ความไม่เหมือน (diff threshold):</label>
+      <input id="threshold-input" type="range" min="5" max="60" value="30" style="flex:1; min-width:160px;" />
+      <span id="threshold-value" style="font-size:13px; min-width:40px;">30%</span>
+      <button id="btn-rerender">🔄 Re-render สไลด์</button>
+    </div>
+    <div id="gallery" class="gallery"></div>
+    <div class="row" style="margin-top:16px">
+      <button id="btn-save-images" class="primary">✅ บันทึกรูปที่เลือก</button>
+    </div>
+    </div><!-- end slides-body -->
+  </div>
+
+  <div id="drive-card" class="card hidden">
+    <h3>☁️ Google Drive Sync</h3>
+    <div id="drive-status" style="font-size:13px; color:#9aa1b2; margin-bottom:12px;"></div>
+    <div class="row">
+      <button id="btn-drive-upload">⬆ อัพโหลดขึ้น Drive</button>
+      <button id="btn-drive-download">⬇ ดาวน์โหลดจาก Drive</button>
+      <button id="btn-drive-verify">🔍 ตรวจสอบ Drive</button>
+    </div>
+  </div>
+
+  <div id="send-card" class="card hidden">
+    <h3>📤 ส่งให้ Claude สรุป</h3>
+    <textarea id="send-question" placeholder="(ไม่บังคับ) อยากให้ Claude สรุป/โฟกัสเรื่องไหนเป็นพิเศษ พิมพ์ที่นี่ได้เลย" style="width:100%; min-height:60px; padding:10px 12px; background:#0f1117; border:1px solid #353a4a; border-radius:8px; color:#e6e8ee; font-family:inherit; font-size:14px; resize:vertical; box-sizing:border-box; margin-bottom:12px;"></textarea>
+    <div class="row">
+      <button data-mode="text">ส่งแค่ Text</button>
+      <button data-mode="images">ส่งแค่รูป</button>
+      <button data-mode="both" class="primary">ส่งทั้งคู่</button>
+    </div>
+    <div id="send-status" style="margin-top:10px; font-size:13px; color:#9aa1b2;"></div>
+  </div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

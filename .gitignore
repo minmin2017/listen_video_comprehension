@@ -1,0 +1,7 @@
+node_modules/
+data/
+Downloads/
+token.json
+credentials.json
+server.log
+python/__pycache__/

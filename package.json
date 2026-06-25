@@ -1,0 +1,14 @@
+{
+  "name": "listen-video-comprehension",
+  "version": "1.0.0",
+  "description": "Pick a video, transcribe its audio (Thai/EN), detect slide changes, review/save the captured slides, then send transcript and/or images to Claude for a summary.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "multer": "^2.2.0"
+  }
+}
